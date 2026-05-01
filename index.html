@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Death Note AI Photo Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,700;1,400&family=Pirata+One&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --death-brown: #2c1e14;
+            --parchment: #d2b48c;
+            --shinigami-red: #8b0000;
+            --ink-black: #1a1a1a;
+        }
+
+        body {
+            background-color: var(--death-brown);
+            background-image: url('https://www.transparenttextures.com/patterns/dark-leather.png');
+            color: var(--parchment);
+            font-family: 'Crimson+Text', serif;
+        }
+
+        .death-note-title {
+            font-family: 'Pirata One', system-ui;
+            letter-spacing: 4px;
+            text-shadow: 3px 3px 0px #000;
+        }
+
+        .notebook-container {
+            background: #f4e4bc;
+            background-image: radial-gradient(#d2b48c 1px, transparent 1px);
+            background-size: 20px 20px;
+            border: 12px solid #1a1a1a;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8), inset 0 0 100px rgba(0,0,0,0.2);
+            color: #1a1a1a;
+            border-radius: 4px;
+        }
+
+        .btn-shinigami {
+            background: var(--shinigami-red);
+            color: white;
+            transition: all 0.3s ease;
+            border: 2px solid #5e0000;
+            font-family: 'Pirata One', cursive;
+            font-size: 1.2rem;
+        }
+
+        .btn-shinigami:hover:not(:disabled) {
+            background: #660000;
+            transform: scale(1.02);
+            box-shadow: 0 0 15px rgba(139, 0, 0, 0.5);
+        }
+
+        .btn-shinigami:disabled {
+            background: #4a4a4a;
+            border-color: #333;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .btn-secondary {
+            border: 2px solid var(--ink-black);
+            padding: 8px 16px;
+            font-family: 'Pirata One', cursive;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(0,0,0,0.1);
+        }
+
+        .custom-input {
+            background: transparent;
+            border-bottom: 2px solid #1a1a1a;
+            outline: none;
+            width: 100%;
+            padding: 8px;
+            font-size: 1.1rem;
+        }
+
+        #image-preview, #result-image {
+            max-width: 100%;
+            border: 4px solid #1a1a1a;
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.3);
+            display: none;
+            max-height: 400px;
+            object-fit: contain;
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--shinigami-red);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+
+    <header class="text-center mb-6">
+        <h1 class="death-note-title text-5xl md:text-7xl mb-2">DEATH NOTE</h1>
+        <p class="italic text-xl">"The human whose photo is edited in this tool shall be reborn."</p>
+    </header>
+
+    <div class="w-full max-w-4xl mb-4 text-right">
+        <div class="inline-block bg-black/20 p-2 rounded border border-white/10">
+            <label class="text-xs uppercase font-bold mr-2">API Key Gemini:</label>
+            <input type="password" id="userApiKey" class="bg-black/40 text-white px-2 py-1 text-xs rounded border border-white/20 focus:outline-none focus:border-red-500 w-48" placeholder="Masukkan API Key Anda...">
+        </div>
+    </div>
+
+    <main class="w-full max-w-4xl notebook-container p-6 md:p-10 relative overflow-hidden">
+        <div class="grid md:grid-cols-2 gap-8">
+            <div class="space-y-6">
+                <section>
+                    <label class="block font-bold text-lg mb-2 uppercase tracking-widest">Foto Input:</label>
+                    <input type="file" id="fileInput" accept="image/*" class="hidden">
+                    <div id="upload-zone">
+                        <button onclick="document.getElementById('fileInput').click()" class="w-full border-2 border-dashed border-gray-800 p-4 hover:bg-black/5 transition">
+                            Klik untuk Unggah Foto Baru
+                        </button>
+                    </div>
+                    <div class="mt-4 flex flex-col items-center">
+                        <img id="image-preview" src="#" alt="Preview">
+                        <p id="preview-label" class="mt-2 text-xs italic hidden">Menggunakan hasil sebelumnya sebagai input</p>
+                    </div>
+                </section>
+
+                <section>
+                    <label class="block font-bold text-lg mb-2 uppercase tracking-widest">Instruksi Modifikasi (Prompt):</label>
+                    <textarea id="promptInput" rows="3" class="custom-input" placeholder="Contoh: Ubah orang ini menjadi karakter Shinigami..."></textarea>
+                </section>
+
+                <button id="generateBtn" class="btn-shinigami w-full py-4 rounded shadow-lg uppercase">
+                    Tulis di Notebook (Proses AI)
+                </button>
+
+                <div id="statusMessage" class="text-center mt-2 font-bold hidden">
+                    <div class="flex items-center justify-center gap-2">
+                        <div class="loader"></div>
+                        <span id="statusText">Ryuk sedang menggambar...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col items-center justify-center border-l-0 md:border-l-2 border-gray-300 pl-0 md:pl-8">
+                <label class="block font-bold text-lg mb-4 uppercase tracking-widest text-center">Hasil Transformasi:</label>
+                <div id="result-container" class="w-full flex flex-col items-center justify-center min-h-[300px] bg-black/5 border-2 border-black/10 rounded">
+                    <p id="placeholder-text" class="text-gray-500 italic px-4 text-center">Hasil akan muncul di sini...</p>
+                    <img id="result-image" alt="Hasil AI">
+                </div>
+                
+                <div id="action-buttons" class="mt-4 flex flex-wrap justify-center gap-4 hidden">
+                    <button id="useAsInputBtn" class="btn-secondary text-sm">
+                        Gunakan Hasil Ini Sebagai Input Baru
+                    </button>
+                    <button id="downloadBtn" class="btn-secondary text-sm">
+                        Simpan Foto Ini
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="mt-10 text-center text-sm opacity-60 max-w-2xl">
+        <p>Gunakan model gemini-1.5-flash untuk kompatibilitas yang lebih baik.</p>
+    </footer>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const userApiKeyInput = document.getElementById('userApiKey');
+        const promptInput = document.getElementById('promptInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const imagePreview = document.getElementById('image-preview');
+        const resultImage = document.getElementById('result-image');
+        const placeholderText = document.getElementById('placeholder-text');
+        const statusMessage = document.getElementById('statusMessage');
+        const loader = document.querySelector('.loader');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const useAsInputBtn = document.getElementById('useAsInputBtn');
+        const actionButtons = document.getElementById('action-buttons');
+        const previewLabel = document.getElementById('preview-label');
+
+        let base64Image = "";
+
+        const savedKey = localStorage.getItem('gemini_api_key');
+        if (savedKey) userApiKeyInput.value = savedKey;
+
+        userApiKeyInput.onchange = () => {
+            localStorage.setItem('gemini_api_key', userApiKeyInput.value);
+        };
+
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    imagePreview.src = event.target.result;
+                    imagePreview.style.display = 'block';
+                    base64Image = event.target.result.split(',')[1];
+                    previewLabel.classList.add('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        useAsInputBtn.onclick = () => {
+            if (resultImage.src) {
+                imagePreview.src = resultImage.src;
+                imagePreview.style.display = 'block';
+                base64Image = resultImage.src.split(',')[1];
+                previewLabel.classList.remove('hidden');
+                resultImage.style.display = 'none';
+                actionButtons.classList.add('hidden');
+                placeholderText.style.display = 'block';
+                promptInput.focus();
+            }
+        };
+
+        async function editImageWithAI(prompt, base64, apiKey) {
+            // Menggunakan model gemini-1.5-flash yang lebih stabil
+            const modelName = "gemini-1.5-flash";
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: `Ubah gambar ini berdasarkan instruksi berikut: ${prompt}. Pastikan outputnya berupa IMAGE.` },
+                        { inlineData: { mimeType: "image/png", data: base64 } }
+                    ]
+                }],
+                generationConfig: {
+                    // Berusaha meminta output berupa image/modalitas gambar
+                    responseModalities: ["IMAGE"]
+                }
+            };
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error?.message || 'Gagal menghubungi AI');
+            }
+
+            const result = await response.json();
+            
+            // Cek apakah ada data gambar di part mana pun
+            const imagePart = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+            
+            if (imagePart) return imagePart.inlineData.data;
+            
+            // Fallback: Jika model hanya membalas teks (karena beberapa akun tidak punya akses multimodal image generation)
+            const textResponse = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (textResponse) {
+                throw new Error("Ryuk hanya membalas teks: " + textResponse + ". Ini berarti API Key Anda belum mendukung fitur pembuatan gambar langsung melalui model Flash.");
+            }
+            
+            throw new Error('Ryuk tidak memberikan respon gambar.');
+        }
+
+        generateBtn.onclick = async () => {
+            const prompt = promptInput.value.trim();
+            const apiKey = userApiKeyInput.value.trim();
+
+            if (!apiKey) {
+                alert("Masukkan API Key Gemini Anda!");
+                return;
+            }
+            if (!base64Image) {
+                alert("Unggah foto terlebih dahulu!");
+                return;
+            }
+
+            generateBtn.disabled = true;
+            statusMessage.classList.remove('hidden');
+            loader.style.display = 'block';
+            placeholderText.textContent = "Sedang memproses...";
+            resultImage.style.display = 'none';
+            actionButtons.classList.add('hidden');
+
+            try {
+                const resultBase64 = await editImageWithAI(prompt, base64Image, apiKey);
+                
+                resultImage.src = `data:image/png;base64,${resultBase64}`;
+                resultImage.style.display = 'block';
+                placeholderText.style.display = 'none';
+                actionButtons.classList.remove('hidden');
+                
+                downloadBtn.onclick = () => {
+                    const link = document.createElement('a');
+                    link.href = resultImage.src;
+                    link.download = 'transformed.png';
+                    link.click();
+                };
+
+            } catch (error) {
+                alert("Error: " + error.message);
+                placeholderText.textContent = "Gagal memproses.";
+            } finally {
+                generateBtn.disabled = false;
+                loader.style.display = 'none';
+                statusMessage.classList.add('hidden');
+            }
+        };
+    </script>
+</body>
+</html>
